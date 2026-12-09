@@ -1,0 +1,154 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidTagItem(tag) {
+      return tag is string && tag.size() >= 1 && tag.size() <= 24;
+    }
+
+    function isValidTagsList(tags) {
+      return tags is list
+        && tags.size() <= 5
+        && (tags.size() < 1 || isValidTagItem(tags[0]))
+        && (tags.size() < 2 || isValidTagItem(tags[1]))
+        && (tags.size() < 3 || isValidTagItem(tags[2]))
+        && (tags.size() < 4 || isValidTagItem(tags[3]))
+        && (tags.size() < 5 || isValidTagItem(tags[4]));
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'status', 'priority', 'tags',
+          'order', 'dueAt', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'status', 'priority', 'tags',
+          'order', 'dueAt', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.status in ['active', 'completed']
+        && data.priority in ['high', 'medium', 'low']
+        && isValidTagsList(data.tags)
+        && data.order is number
+        && data.order >= -1000000
+        && data.order <= 10000000000000
+        && (data.dueAt == null || data.dueAt is timestamp)
+        && (data.completedAt == null || data.completedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isCompleteTaskAction() {
+      return existing().status == 'active'
+        && incoming().status == 'completed'
+        && incoming().completedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt']);
+    }
+
+    function isReopenTaskAction() {
+      return existing().status == 'completed'
+        && incoming().status == 'active'
+        && incoming().completedAt == null
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt']);
+    }
+
+    function isEditTaskDetailsAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['title', 'priority', 'dueAt', 'tags', 'updatedAt']);
+    }
+
+    function isReorderTaskAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll(['ownerId', 'theme', 'notificationsEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'theme', 'notificationsEnabled', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.theme in ['dark', 'light']
+        && data.notificationsEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(taskId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(taskId)
+        && isValidTask(incoming(), userId)
+        && incoming().status == 'active'
+        && incoming().completedAt == null
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(taskId)
+        && isValidTask(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isCompleteTaskAction()
+          || isReopenTaskAction()
+          || isEditTaskDetailsAction()
+          || isReorderTaskAction()
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isVerifiedOwner(userId) && prefId == 'settings';
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && prefId == 'settings'
+        && isValidPreferences(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && prefId == 'settings'
+        && isValidPreferences(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'notificationsEnabled', 'updatedAt']);
+
+      allow delete: if isVerifiedOwner(userId) && prefId == 'settings';
+    }
+  }
+}

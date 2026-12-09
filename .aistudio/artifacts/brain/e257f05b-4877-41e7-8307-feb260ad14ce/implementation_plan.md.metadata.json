@@ -1,0 +1,6 @@
+{
+  "summary":  "Kế hoạch nâng cấp toàn diện cho TodoX: quản lý công việc với độ ưu tiên/hạn chót/thẻ, tìm kiếm & lọc nâng cao, tài khoản cá nhân tách biệt dữ liệu qua Firebase Auth & Firestore, chuyển đổi giao diện Sáng/Tối, nhắc nhở hạn chót, xuất CSV/JSON, kéo thả sắp xếp và phím tắt.",
+  "updatedAt":  "2026-12-09T02:07:07.417673891Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

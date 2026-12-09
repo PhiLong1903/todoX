@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "Task": {
+      "title": "Task",
+      "description": "A personal task owned by an authenticated TodoX user with priority, due date, tags, and manual sort order.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the task owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title text",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Completion state of the task"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["high", "medium", "low"],
+          "description": "Task priority level"
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 5 short category tags (1-24 chars each)"
+        },
+        "order": {
+          "type": "number",
+          "description": "Numeric order index for drag-and-drop manual sorting"
+        },
+        "dueAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional deadline timestamp (null if unset)"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when task was completed (null if active)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "status",
+        "priority",
+        "tags",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Personal workspace settings for theme mode and deadline reminder notifications.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the preferences owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred UI color theme"
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether browser deadline reminders are enabled"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "theme",
+        "notificationsEnabled",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": {
+        "$ref": "#/entities/Task"
+      },
+      "description": "Private personal tasks collection scoped strictly to the owning user"
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "Private user workspace preferences document (settings)"
+    }
+  }
+}
